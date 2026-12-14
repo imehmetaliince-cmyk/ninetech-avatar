@@ -321,7 +321,12 @@ if (new URLSearchParams(location.search).get('auto') === '1') {
 }
 
 /* ---------- Basit çevrimdışı önbellek (Android kurulumu için) ---------- */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Yeni sürüm gelince sayfayı bir kez kendiliğinden yenile
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !conversation) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
 </script>
 </body>
 </html>
