@@ -2,251 +2,231 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ninetech">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Ninetech</title>
 <style>
-  :root {
-    --idle: #8a8f98;
-    --listen: #39d98a;
-    --speak: #ffd23f;
-    --think: #6aa9ff;
-    --col: var(--idle);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #000; color: #e8e8e8;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
-    -webkit-user-select: none; user-select: none; }
-
-  #stage { position: relative; width: min(78vw, 70vh); aspect-ratio: 1; }
-  #face { width: 100%; height: 100%; }
-  #face .ln { fill: none; stroke: var(--col); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
-    transition: stroke .35s ease; }
-  #face .fill { fill: var(--col); transition: fill .35s ease; }
-  #glow { position: absolute; inset: 10%; border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--col) 22%, transparent) 0%, transparent 70%);
-    opacity: .0; transition: opacity .2s ease, background .35s ease; pointer-events: none; }
-
-  #status { margin-top: 2vh; font-size: clamp(14px, 2.4vh, 20px); letter-spacing: .18em;
-    text-transform: uppercase; color: var(--col); transition: color .35s ease; min-height: 1.4em; }
-
-  #wave { position: fixed; right: 18px; top: 18px; display: flex; gap: 4px; align-items: flex-end; height: 34px; }
-  #wave span { width: 5px; border-radius: 3px; background: var(--col); height: 4px; transition: background .35s ease; }
-
-  #panel { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: min(560px, 92vw);
-    transition: opacity .3s ease; }
-  #panel input { flex: 1 1 240px; background: #111; border: 1px solid #2a2a2a; color: #eee;
-    padding: 11px 12px; border-radius: 10px; font-size: 15px; }
-  #panel button { background: #1b1b1b; border: 1px solid #333; color: #eee; padding: 11px 16px;
-    border-radius: 10px; font-size: 15px; cursor: pointer; }
-  #panel button.primary { background: var(--listen); color: #000; border-color: transparent; font-weight: 600; }
-  #panel button.stop { background: #e5484d; color: #fff; border-color: transparent; }
-  #hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #555;
-    transition: opacity .3s ease; text-align: center; width: 92vw; }
-  #log { position: fixed; top: 38px; left: 50%; transform: translateX(-50%); width: min(560px, 92vw);
-    font-size: 14px; line-height: 1.45; color: #9aa; text-align: center; transition: opacity .3s ease; }
-  body.clean #panel, body.clean #hint, body.clean #log { opacity: 0; pointer-events: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; color: #f2f2f2; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #top { position: fixed; top: calc(env(safe-area-inset-top) + 18px); left: 0; right: 0; text-align: center;
+    font-size: 15px; letter-spacing: .32em; color: rgba(255,255,255,.55); font-weight: 500; }
+  #status { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 118px); text-align: center;
+    font-size: 17px; color: rgba(255,255,255,.85); font-weight: 500; transition: opacity .3s; }
+  #caption { position: fixed; left: 8%; right: 8%; bottom: calc(env(safe-area-inset-bottom) + 150px); text-align: center;
+    font-size: 15px; line-height: 1.45; color: rgba(255,255,255,.55); min-height: 2.9em;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transition: opacity .3s; }
+  #btn { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 36px); transform: translateX(-50%);
+    width: 68px; height: 68px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.12); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center; transition: background .25s, transform .15s; }
+  #btn:active { transform: translateX(-50%) scale(.94); }
+  #btn.live { background: #ff3b30; }
+  #btn svg { width: 28px; height: 28px; }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 12px); text-align: center;
+    font-size: 11px; color: rgba(255,255,255,.3); }
+  body.clean #status, body.clean #caption, body.clean #btn, body.clean #hint, body.clean #top { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
-
-<div id="hint">Yüze dokunarak kontrolleri gizleyin veya gösterin (temiz çekim modu)</div>
-<div id="log"></div>
-
-<div id="stage">
-  <div id="glow"></div>
-  <svg id="face" viewBox="0 0 300 300" aria-label="Ninetech avatarı">
-    <!-- Kafa ve saç çizgisi -->
-    <path class="ln" d="M86 128 C 84 74, 120 46, 150 46 C 180 46, 216 74, 214 128"/>
-    <path class="ln" d="M96 92 C 116 78, 136 84, 150 76 C 166 86, 186 78, 204 92"/>
-    <!-- Kulaklar -->
-    <path class="ln" d="M86 132 C 74 128, 70 150, 84 160"/>
-    <path class="ln" d="M214 132 C 226 128, 230 150, 216 160"/>
-    <!-- Kaşlar (sesle yükselir) -->
-    <g id="brows">
-      <path class="ln" d="M108 118 Q 124 109 138 116"/>
-      <path class="ln" d="M162 116 Q 176 109 192 118"/>
-    </g>
-    <!-- Gözler (göz kırpma) -->
-    <g id="eyes">
-      <ellipse id="eyeL" class="fill" cx="123" cy="134" rx="5.5" ry="5.5"/>
-      <ellipse id="eyeR" class="fill" cx="177" cy="134" rx="5.5" ry="5.5"/>
-    </g>
-    <!-- Burun -->
-    <path class="ln" d="M150 140 L 144 166 Q 150 170 157 166"/>
-    <!-- Sakal dış hattı -->
-    <path class="ln" d="M86 140 C 88 196, 116 238, 150 242 C 184 238, 212 196, 214 140"/>
-    <!-- Bıyık -->
-    <path class="ln" d="M120 184 Q 135 174 150 180 Q 165 174 180 184"/>
-    <!-- Ağız (sesle açılır) -->
-    <ellipse id="mouth" class="ln" cx="150" cy="198" rx="16" ry="1.5"/>
-    <!-- Sakal dokusu -->
-    <path class="ln" d="M112 214 q 4 6 8 0" opacity=".55"/>
-    <path class="ln" d="M180 214 q 4 6 8 0" opacity=".55"/>
-    <path class="ln" d="M144 228 q 6 6 12 0" opacity=".55"/>
-  </svg>
-</div>
-
-<div id="status">Hazır</div>
-<div id="wave"></div>
-
-<div id="panel">
-  <input id="agentId" placeholder="ElevenLabs Agent ID (agent_...)" autocomplete="off" spellcheck="false">
-  <button id="startBtn" class="primary">Ninetech'i başlat</button>
-  <button id="demoBtn">Demo (yalnızca mikrofon)</button>
-</div>
+<canvas id="c"></canvas>
+<div id="top">NINETECH</div>
+<div id="caption"></div>
+<div id="status">Konuşmak için dokunun</div>
+<button id="btn" aria-label="Başlat">
+  <svg id="icMic" viewBox="0 0 24 24" fill="#fff"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+  <svg id="icStop" viewBox="0 0 24 24" fill="#fff" style="display:none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+</button>
+<div id="hint">Küreye uzun basınca yazılar gizlenir (çekim modu)</div>
 
 <script type="module">
-/* ---------- Durum ve renk ---------- */
-const root = document.documentElement.style;
-const statusEl = document.getElementById('status');
-const logEl = document.getElementById('log');
-const COLORS = { idle: 'var(--idle)', listening: 'var(--listen)', speaking: 'var(--speak)', connecting: 'var(--think)' };
-const LABELS = { idle: 'Hazır', listening: 'Dinliyor', speaking: 'Konuşuyor', connecting: 'Bağlanıyor' };
+const DEFAULT_AGENT = 'agent_9301m9sxgec9f14ts8xjvrqeaj2f';
+const agentId = new URLSearchParams(location.search).get('agent') || DEFAULT_AGENT;
+
+/* ---------- Durumlar ve renk paletleri ---------- */
+const PALETTES = {
+  idle:       [[70,110,255],[150,90,255],[40,200,255]],
+  connecting: [[150,90,255],[90,70,255],[220,120,255]],
+  listening:  [[0,220,170],[40,170,255],[120,255,200]],
+  speaking:   [[255,170,40],[255,70,150],[255,220,120]],
+};
+const LABELS = { idle: 'Konuşmak için dokunun', connecting: 'Bağlanıyor…', listening: 'Dinliyorum', speaking: 'Konuşuyor' };
 let mode = 'idle';
-function setMode(m) {
-  mode = m;
-  root.setProperty('--col', COLORS[m] || COLORS.idle);
-  statusEl.textContent = LABELS[m] || m;
+let cur = PALETTES.idle.map(c => c.slice());
+const statusEl = document.getElementById('status');
+const captionEl = document.getElementById('caption');
+function setMode(m) { mode = m; statusEl.textContent = LABELS[m] || ''; }
+
+/* ---------- Küre çizimi ---------- */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
+addEventListener('resize', resize); resize();
 
-/* ---------- Ses dalgası çubukları ---------- */
-const wave = document.getElementById('wave');
-const BARS = 7;
-const bars = Array.from({ length: BARS }, () => wave.appendChild(document.createElement('span')));
+let level = 0, getLevel = () => 0;
+const rgba = (c, a) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 
-/* ---------- Animasyon ---------- */
-const mouth = document.getElementById('mouth');
-const brows = document.getElementById('brows');
-const eyeL = document.getElementById('eyeL');
-const eyeR = document.getElementById('eyeR');
-const glow = document.getElementById('glow');
+function frame(now) {
+  const t = now / 1000;
+  // palet geçişi
+  const target = PALETTES[mode] || PALETTES.idle;
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) cur[i][k] += (target[i][k] - cur[i][k]) * 0.06;
 
-let level = 0;            // 0..1, yumuşatılmış seviye
-let getLevel = () => 0;   // aktif ses kaynağından okuma fonksiyonu
-
-function blink() {
-  eyeL.setAttribute('ry', '0.8'); eyeR.setAttribute('ry', '0.8');
-  setTimeout(() => { eyeL.setAttribute('ry', '5.5'); eyeR.setAttribute('ry', '5.5'); }, 120);
-  setTimeout(blink, 2500 + Math.random() * 3500);
-}
-setTimeout(blink, 2000);
-
-function frame() {
+  // ses seviyesi (hızlı yüksel, yavaş düş)
   const raw = Math.min(1, Math.max(0, getLevel() || 0));
-  level += (raw - level) * (raw > level ? 0.55 : 0.18);   // hızlı açıl, yavaş kapan
+  level += (raw - level) * (raw > level ? 0.5 : 0.12);
+  const breath = mode === 'idle' ? 0.5 + 0.5 * Math.sin(t * 1.2) : 0;
+  const connectPulse = mode === 'connecting' ? 0.5 + 0.5 * Math.sin(t * 5) : 0;
+  const energy = Math.max(level, breath * 0.12, connectPulse * 0.35);
 
-  const talking = mode === 'speaking' || (mode === 'listening' && demoActive);
-  const l = talking ? level : level * 0.25;
-  mouth.setAttribute('ry', (1.5 + l * 17).toFixed(2));
-  mouth.setAttribute('rx', (16 - l * 3).toFixed(2));
-  brows.setAttribute('transform', `translate(0 ${(-l * 6).toFixed(2)})`);
-  glow.style.opacity = (0.25 + l * 0.75).toFixed(2);
+  const cx = W / 2, cy = H * 0.44;
+  const R = Math.min(W, H) * 0.26 * (1 + energy * 0.12);
 
-  const t = performance.now() / 120;
-  bars.forEach((b, i) => {
-    const h = 4 + level * 30 * (0.55 + 0.45 * Math.abs(Math.sin(t + i * 0.9)));
-    b.style.height = h.toFixed(1) + 'px';
-  });
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+
+  // dış parıltı
+  const glowR = R * (2.2 + energy * 0.8);
+  let g = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, glowR);
+  g.addColorStop(0, rgba(cur[0], 0.32 + energy * 0.35));
+  g.addColorStop(0.45, rgba(cur[1], 0.10 + energy * 0.12));
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // dalgalanan kenar
+  const N = 120, wob = 0.025 + energy * 0.09;
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const d = Math.sin(a * 3 + t * 1.7) * 0.5 + Math.sin(a * 5 - t * 2.3) * 0.3 + Math.sin(a * 2 + t * 0.9) * 0.4;
+    const r = R * (1 + d * wob);
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  // koyu çekirdek
+  g = ctx.createRadialGradient(cx, cy - R * 0.2, R * 0.1, cx, cy, R * 1.1);
+  g.addColorStop(0, '#0d0d18'); g.addColorStop(1, '#020205');
+  ctx.fillStyle = g; ctx.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
+
+  // içte dönen renk bulutları
+  ctx.globalCompositeOperation = 'lighter';
+  const sp = 0.5 + energy * 1.6;
+  const blobs = [
+    [cur[0], 0.55, 1.0 * sp, 0.0, 0.62],
+    [cur[1], 0.50, -0.8 * sp, 2.1, 0.58],
+    [cur[2], 0.42, 1.3 * sp, 4.2, 0.50],
+    [cur[0], 0.30, -1.6 * sp, 1.0, 0.40],
+  ];
+  for (const [col, orbit, speed, ph, size] of blobs) {
+    const a = t * speed + ph;
+    const bx = cx + Math.cos(a) * R * orbit * (0.7 + 0.3 * Math.sin(t * 0.7 + ph));
+    const by = cy + Math.sin(a * 1.3) * R * orbit;
+    const br = R * size * (1 + energy * 0.5);
+    const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+    bg.addColorStop(0, rgba(col, 0.85));
+    bg.addColorStop(0.5, rgba(col, 0.35));
+    bg.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = bg; ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+  }
+  // merkez ışıması (konuşurken parlar)
+  const coreR = R * (0.35 + energy * 0.55);
+  g = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+  g.addColorStop(0, `rgba(255,255,255,${0.10 + energy * 0.55})`);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - coreR, cy - coreR, coreR * 2, coreR * 2);
+  ctx.globalCompositeOperation = 'source-over';
+
+  // cam parlaması
+  g = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.45, 0, cx - R * 0.35, cy - R * 0.45, R * 0.7);
+  g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - R * 1.2, cy - R * 1.2, R * 2.4, R * 2.4);
+  ctx.restore();
+
+  // ince kenar ışığı
+  ctx.beginPath(); ctx.arc(cx, cy, R * (1 + wob * 0.2), 0, Math.PI * 2);
+  ctx.strokeStyle = rgba(cur[2], 0.18 + energy * 0.3); ctx.lineWidth = 1.2; ctx.stroke();
+
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 /* ---------- Ekranı açık tut ---------- */
 let wakeLock = null;
-async function keepAwake() {
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
-}
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeLock) keepAwake(); });
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && conversation) keepAwake(); });
 
-/* ---------- Temiz çekim modu ---------- */
-document.getElementById('stage').addEventListener('click', () => document.body.classList.toggle('clean'));
+/* ---------- Çekim modu: küreye uzun bas ---------- */
+let pressT = null;
+cv.addEventListener('pointerdown', () => { pressT = setTimeout(() => document.body.classList.toggle('clean'), 600); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => clearTimeout(pressT)));
+cv.addEventListener('click', () => { if (!document.body.classList.contains('clean')) toggle(); });
 
-/* ---------- Agent ID hatırlama ---------- */
-const agentInput = document.getElementById('agentId');
-try { agentInput.value = localStorage.getItem('ninetech_agent_id') || ''; } catch (e) {}
-const qp = new URLSearchParams(location.search).get('agent');
-if (qp) agentInput.value = qp;
+/* ---------- ElevenLabs bağlantısı ---------- */
+let conversation = null, volTimer = null, outVol = 0, inVol = 0, busy = false;
+const btn = document.getElementById('btn');
+const icMic = document.getElementById('icMic'), icStop = document.getElementById('icStop');
+btn.addEventListener('click', toggle);
 
-/* ---------- Demo modu: yalnızca mikrofon ---------- */
-let demoActive = false, demoStream = null, demoCtx = null;
-const demoBtn = document.getElementById('demoBtn');
-demoBtn.addEventListener('click', async () => {
-  if (demoActive) return stopDemo();
-  try {
-    demoStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    demoCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = demoCtx.createMediaStreamSource(demoStream);
-    const an = demoCtx.createAnalyser(); an.fftSize = 512; src.connect(an);
-    const buf = new Uint8Array(an.fftSize);
-    getLevel = () => {
-      an.getByteTimeDomainData(buf);
-      let s = 0; for (const v of buf) { const d = (v - 128) / 128; s += d * d; }
-      return Math.min(1, Math.sqrt(s / buf.length) * 5);
-    };
-    demoActive = true; demoBtn.textContent = 'Demoyu durdur'; demoBtn.classList.add('stop');
-    setMode('listening'); keepAwake();
-    logEl.textContent = 'Demo: konuştuğunuzda ağız sizin sesinizle oynar.';
-  } catch (e) { logEl.textContent = 'Mikrofon izni alınamadı: ' + e.message; }
-});
-function stopDemo() {
-  demoStream?.getTracks().forEach(t => t.stop()); demoCtx?.close();
-  demoActive = false; getLevel = () => 0; setMode('idle');
-  demoBtn.textContent = 'Demo (yalnızca mikrofon)'; demoBtn.classList.remove('stop'); logEl.textContent = '';
+function setLive(on) {
+  btn.classList.toggle('live', on);
+  icMic.style.display = on ? 'none' : ''; icStop.style.display = on ? '' : 'none';
 }
 
-/* ---------- ElevenLabs ajanı ---------- */
-let conversation = null, volTimer = null, outVol = 0, inVol = 0;
-const startBtn = document.getElementById('startBtn');
-
-startBtn.addEventListener('click', async () => {
-  if (conversation) return stopAgent();
-  const agentId = agentInput.value.trim();
-  if (!agentId) { logEl.textContent = 'Önce Agent ID girin.'; return; }
-  try { localStorage.setItem('ninetech_agent_id', agentId); } catch (e) {}
-  if (demoActive) stopDemo();
-
-  setMode('connecting'); logEl.textContent = '';
+async function toggle() {
+  if (busy) return;
+  if (conversation) return stop();
+  busy = true; setMode('connecting'); captionEl.textContent = '';
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     const { Conversation } = await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client/+esm');
     conversation = await Conversation.startSession({
       agentId,
       onConnect: () => { setMode('listening'); keepAwake(); },
-      onDisconnect: () => stopAgent(true),
-      onError: (err) => { logEl.textContent = 'Hata: ' + (err?.message || err); },
+      onDisconnect: () => stop(true),
+      onError: (err) => { captionEl.textContent = 'Hata: ' + (err?.message || err); },
       onModeChange: ({ mode: m }) => setMode(m === 'speaking' ? 'speaking' : 'listening'),
-      onMessage: (msg) => {
-        const text = msg?.message ?? '';
-        if (text) logEl.textContent = (msg.source === 'user' ? 'Siz: ' : 'Ninetech: ') + text;
-      },
+      onMessage: (msg) => { const tx = msg?.message ?? ''; if (tx) captionEl.textContent = tx; },
     });
-    // Ses seviyelerini düzenli oku (metotlar sürüme göre sayı veya Promise dönebilir)
     volTimer = setInterval(async () => {
-      try {
-        outVol = await conversation?.getOutputVolume?.() ?? 0;
-        inVol = await conversation?.getInputVolume?.() ?? 0;
-      } catch (e) {}
+      try { outVol = await conversation?.getOutputVolume?.() ?? 0; inVol = await conversation?.getInputVolume?.() ?? 0; } catch (e) {}
     }, 50);
-    getLevel = () => (mode === 'speaking' ? outVol * 1.4 : inVol * 0.6);
-    startBtn.textContent = 'Bitir'; startBtn.classList.replace('primary', 'stop');
+    getLevel = () => (mode === 'speaking' ? outVol * 1.5 : inVol * 0.7);
+    setLive(true);
   } catch (e) {
-    logEl.textContent = 'Başlatılamadı: ' + (e?.message || e);
-    stopAgent(true);
-  }
-});
+    captionEl.textContent = 'Başlatılamadı: ' + (e?.message || e);
+    await stop(true);
+  } finally { busy = false; }
+}
 
-async function stopAgent(silent) {
+async function stop(silent) {
   clearInterval(volTimer); volTimer = null;
   const c = conversation; conversation = null;
   if (c && !silent) { try { await c.endSession(); } catch (e) {} }
-  getLevel = () => 0; outVol = inVol = 0; setMode('idle');
-  startBtn.textContent = "Ninetech'i başlat"; startBtn.classList.replace('stop', 'primary');
+  getLevel = () => 0; outVol = inVol = 0; setMode('idle'); setLive(false);
+  try { await wakeLock?.release(); } catch (e) {} wakeLock = null;
 }
 
-setMode('idle');
+/* ---------- Basit çevrimdışı önbellek (Android kurulumu için) ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
