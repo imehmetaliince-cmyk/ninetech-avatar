@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ninetech">
+<meta name="apple-mobile-web-app-title" content="Alex">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Ninetech</title>
+<title>Alex</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: #000; color: #f2f2f2; overflow: hidden;
@@ -44,7 +44,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="top">NINETECH</div>
+<div id="top">ALEX</div>
 <button id="wake">Sesle uyandırma: kapalı</button>
 <div id="caption"></div>
 <div id="status">Konuşmak için dokunun</div>
@@ -233,13 +233,13 @@ async function stop(silent) {
   setTimeout(resumeWake, 800);
 }
 
-/* ---------- Sesle uyandırma: "Ninetech" deyince başla ---------- */
+/* ---------- Sesle uyandırma: "Alex" deyince başla ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const wakeBtn = document.getElementById('wake');
 let wakeEnabled = false, wakePaused = false, rec = null, recRunning = false;
-try { wakeEnabled = localStorage.getItem('ninetech_wake') === '1'; } catch (e) {}
-// Türkçe tanıyıcı "Ninetech" kelimesini çok farklı yazabiliyor; geniş eşleştir
-const WAKE_WORDS = ['ninetech','nine tech','ninetek','nine tek','nayntek','nayn tek','naynteç','nayn teç','nayntec','nayntech','nain tek','naın tek','nain tech','neyntek','neyn tek','nintek','nayt tek','9 tech','9tech','9 tek','dokuz tek','hey asistan','merhaba asistan','asistan başla'];
+try { wakeEnabled = localStorage.getItem('alex_wake') === '1'; } catch (e) {}
+// Uyandırma kelimesi: "Alex" (Türkçe tanıyıcının olası yazımlarıyla)
+const WAKE_WORDS = ['alex','aleks','alekse','aleksi','alecs','eleks','hey alex','hey aleks','hi alex','merhaba alex','merhaba aleks','hey asistan','merhaba asistan'];
 const norm = s => s.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü ]/g, ' ').replace(/\s+/g, ' ').trim();
 const squash = s => s.replace(/ /g, '');
 function isWake(text) {
@@ -248,15 +248,14 @@ function isWake(text) {
   const grams = [];
   for (let i = 0; i < ws.length; i++) { grams.push(ws[i]); if (i + 1 < ws.length) grams.push(ws[i] + ws[i + 1]); }
   if (WAKE_WORDS.some(w => { const sw = squash(w); return grams.some(g => g === sw || (g.startsWith(sw) && g.length - sw.length <= 3)); })) return true;
-  // "nayn/nain/nine/neyn" ile başlayıp "te(k|ç|c|ch)" ile süren her şey
-  return /(^| )(nayn|nain|naın|nine|neyn|nayt)\s?t[eiı]?(k|ç|c|ch|h|ş)/.test(n);
+  return false;
 }
 const isiOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let lastHeard = '', wakeTimer = null;
 
 function idleLabel() {
   if (mode !== 'idle') return;
-  statusEl.textContent = (wakeEnabled && recRunning) ? '"Ninetech" deyin ya da dokunun' : LABELS.idle;
+  statusEl.textContent = (wakeEnabled && recRunning) ? '"Alex" deyin ya da dokunun' : LABELS.idle;
 }
 function updateWakeUI(note) {
   wakeBtn.classList.toggle('on', wakeEnabled);
@@ -308,7 +307,7 @@ else {
   wakeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     wakeEnabled = !wakeEnabled;
-    try { localStorage.setItem('ninetech_wake', wakeEnabled ? '1' : '0'); } catch (err) {}
+    try { localStorage.setItem('alex_wake', wakeEnabled ? '1' : '0'); } catch (err) {}
     if (wakeEnabled) { wakePaused = false; startWake(); } else if (rec) { try { rec.abort(); } catch (err) {} }
     updateWakeUI();
   });
