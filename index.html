@@ -34,12 +34,18 @@
   #btn svg { width: 28px; height: 28px; }
   #hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 12px); text-align: center;
     font-size: 11px; color: rgba(255,255,255,.3); }
+  #wake { position: fixed; top: calc(env(safe-area-inset-top) + 48px); left: 50%; transform: translateX(-50%);
+    border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: rgba(255,255,255,.6);
+    font-size: 12px; padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  #wake.on { border-color: rgba(0,220,170,.6); color: #7fffd4; background: rgba(0,220,170,.10); }
+  body.clean #wake,
   body.clean #status, body.clean #caption, body.clean #btn, body.clean #hint, body.clean #top { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="top">NINETECH</div>
+<button id="wake">Sesle uyandırma: kapalı</button>
 <div id="caption"></div>
 <div id="status">Konuşmak için dokunun</div>
 <button id="btn" aria-label="Başlat">
@@ -64,7 +70,7 @@ let mode = 'idle';
 let cur = PALETTES.idle.map(c => c.slice());
 const statusEl = document.getElementById('status');
 const captionEl = document.getElementById('caption');
-function setMode(m) { mode = m; statusEl.textContent = LABELS[m] || ''; }
+function setMode(m) { mode = m; statusEl.textContent = LABELS[m] || ''; if (m === 'idle') { try { idleLabel(); } catch (e) {} } }
 
 /* ---------- Küre çizimi ---------- */
 const cv = document.getElementById('c');
@@ -195,6 +201,7 @@ async function toggle() {
   if (busy) return;
   if (conversation) return stop();
   busy = true; setMode('connecting'); captionEl.textContent = '';
+  await pauseWake();
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     const { Conversation } = await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client/+esm');
@@ -223,6 +230,74 @@ async function stop(silent) {
   if (c && !silent) { try { await c.endSession(); } catch (e) {} }
   getLevel = () => 0; outVol = inVol = 0; setMode('idle'); setLive(false);
   try { await wakeLock?.release(); } catch (e) {} wakeLock = null;
+  setTimeout(resumeWake, 800);
+}
+
+/* ---------- Sesle uyandırma: "Ninetech" deyince başla ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const wakeBtn = document.getElementById('wake');
+let wakeEnabled = false, wakePaused = false, rec = null, recRunning = false;
+try { wakeEnabled = localStorage.getItem('ninetech_wake') === '1'; } catch (e) {}
+// Türkçe tanıyıcı "Ninetech" kelimesini farklı yazabilir; yakın yazımları kabul et
+const WAKE_RE = /(nine\s?tech|nine\s?tek|nayn\s?te[kcçgh]|naynt|nain\s?te[kcç]|naın\s?te[kcç]|nayntek|ninetek|9\s?tech|dokuz\s?tek)/;
+const norm = s => s.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü ]/g, ' ').replace(/\s+/g, ' ');
+
+function idleLabel() {
+  if (mode !== 'idle') return;
+  statusEl.textContent = (wakeEnabled && recRunning) ? '"Ninetech" deyin ya da dokunun' : LABELS.idle;
+}
+function updateWakeUI(note) {
+  wakeBtn.classList.toggle('on', wakeEnabled);
+  wakeBtn.textContent = wakeEnabled ? 'Sesle uyandırma: açık' : 'Sesle uyandırma: kapalı';
+  if (note) captionEl.textContent = note;
+  idleLabel();
+}
+function startWake() {
+  if (!SR || !wakeEnabled || wakePaused || conversation || busy || recRunning) return;
+  try {
+    rec = new SR();
+    rec.lang = 'tr-TR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        for (let j = 0; j < e.results[i].length; j++) {
+          if (WAKE_RE.test(norm(e.results[i][j].transcript))) { toggle(); return; }
+        }
+      }
+    };
+    rec.onstart = () => { recRunning = true; idleLabel(); };
+    rec.onend = () => { recRunning = false; idleLabel(); if (wakeEnabled && !wakePaused && !conversation && !busy) setTimeout(startWake, 500); };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        wakeEnabled = false; updateWakeUI('Sesle uyandırma için konuşma tanıma izni gerekiyor.');
+      }
+    };
+    rec.start();
+  } catch (e) { recRunning = false; }
+}
+async function pauseWake() {
+  wakePaused = true;
+  if (rec && recRunning) { try { rec.abort(); } catch (e) {} }
+  recRunning = false;
+  await new Promise(r => setTimeout(r, 250)); // mikrofonun serbest kalması için
+}
+function resumeWake() { wakePaused = false; startWake(); idleLabel(); }
+
+if (!SR) { wakeBtn.style.display = 'none'; }
+else {
+  wakeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    wakeEnabled = !wakeEnabled;
+    try { localStorage.setItem('ninetech_wake', wakeEnabled ? '1' : '0'); } catch (err) {}
+    if (wakeEnabled) { wakePaused = false; startWake(); } else if (rec) { try { rec.abort(); } catch (err) {} }
+    updateWakeUI();
+  });
+  updateWakeUI();
+  if (wakeEnabled) startWake();
+}
+
+/* ---------- Siri kestirmesiyle açılınca otomatik başla (?auto=1) ---------- */
+if (new URLSearchParams(location.search).get('auto') === '1') {
+  setTimeout(() => { toggle().then(() => { if (!conversation) captionEl.textContent = 'Başlatmak için küreye dokunun.'; }); }, 600);
 }
 
 /* ---------- Basit çevrimdışı önbellek (Android kurulumu için) ---------- */
