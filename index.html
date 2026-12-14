@@ -238,9 +238,21 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const wakeBtn = document.getElementById('wake');
 let wakeEnabled = false, wakePaused = false, rec = null, recRunning = false;
 try { wakeEnabled = localStorage.getItem('ninetech_wake') === '1'; } catch (e) {}
-// Türkçe tanıyıcı "Ninetech" kelimesini farklı yazabilir; yakın yazımları kabul et
-const WAKE_RE = /(nine\s?tech|nine\s?tek|nayn\s?te[kcçgh]|naynt|nain\s?te[kcç]|naın\s?te[kcç]|nayntek|ninetek|9\s?tech|dokuz\s?tek)/;
-const norm = s => s.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü ]/g, ' ').replace(/\s+/g, ' ');
+// Türkçe tanıyıcı "Ninetech" kelimesini çok farklı yazabiliyor; geniş eşleştir
+const WAKE_WORDS = ['ninetech','nine tech','ninetek','nine tek','nayntek','nayn tek','naynteç','nayn teç','nayntec','nayntech','nain tek','naın tek','nain tech','neyntek','neyn tek','nintek','nayt tek','9 tech','9tech','9 tek','dokuz tek','hey asistan','merhaba asistan','asistan başla'];
+const norm = s => s.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü ]/g, ' ').replace(/\s+/g, ' ').trim();
+const squash = s => s.replace(/ /g, '');
+function isWake(text) {
+  const n = norm(text), ws = n.split(' ');
+  // tek kelime ve yan yana iki kelime birleşimlerini kelime başından karşılaştır
+  const grams = [];
+  for (let i = 0; i < ws.length; i++) { grams.push(ws[i]); if (i + 1 < ws.length) grams.push(ws[i] + ws[i + 1]); }
+  if (WAKE_WORDS.some(w => { const sw = squash(w); return grams.some(g => g === sw || (g.startsWith(sw) && g.length - sw.length <= 3)); })) return true;
+  // "nayn/nain/nine/neyn" ile başlayıp "te(k|ç|c|ch)" ile süren her şey
+  return /(^| )(nayn|nain|naın|nine|neyn|nayt)\s?t[eiı]?(k|ç|c|ch|h|ş)/.test(n);
+}
+const isiOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let lastHeard = '', wakeTimer = null;
 
 function idleLabel() {
   if (mode !== 'idle') return;
@@ -249,31 +261,40 @@ function idleLabel() {
 function updateWakeUI(note) {
   wakeBtn.classList.toggle('on', wakeEnabled);
   wakeBtn.textContent = wakeEnabled ? 'Sesle uyandırma: açık' : 'Sesle uyandırma: kapalı';
-  if (note) captionEl.textContent = note;
+  if (note !== undefined) captionEl.textContent = note;
   idleLabel();
 }
 function startWake() {
   if (!SR || !wakeEnabled || wakePaused || conversation || busy || recRunning) return;
   try {
     rec = new SR();
-    rec.lang = 'tr-TR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+    rec.lang = 'tr-TR';
+    rec.continuous = !isiOS;      // iOS'ta sürekli mod güvenilmez; kısa oturumlar açıp yeniden başlatıyoruz
+    rec.interimResults = true; rec.maxAlternatives = 5;
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         for (let j = 0; j < e.results[i].length; j++) {
-          if (WAKE_RE.test(norm(e.results[i][j].transcript))) { toggle(); return; }
+          const tx = e.results[i][j].transcript;
+          if (j === 0) { lastHeard = tx; if (mode === 'idle') captionEl.textContent = 'Duyulan: ' + tx; }
+          if (isWake(tx)) { captionEl.textContent = ''; toggle(); return; }
         }
       }
     };
     rec.onstart = () => { recRunning = true; idleLabel(); };
-    rec.onend = () => { recRunning = false; idleLabel(); if (wakeEnabled && !wakePaused && !conversation && !busy) setTimeout(startWake, 500); };
+    rec.onend = () => { recRunning = false; idleLabel(); if (wakeEnabled && !wakePaused && !conversation && !busy) setTimeout(startWake, 300); };
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        wakeEnabled = false; updateWakeUI('Sesle uyandırma için konuşma tanıma izni gerekiyor.');
+        wakeEnabled = false;
+        updateWakeUI('Konuşma tanıma izni yok (' + e.error + '). iPhone: Ayarlar > Genel > Klavye > Dikteyi Etkinleştir açık olmalı; sonra düğmeye tekrar dokunun.');
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        captionEl.textContent = 'Dinleme hatası: ' + e.error;
       }
     };
     rec.start();
-  } catch (e) { recRunning = false; }
+  } catch (e) { recRunning = false; captionEl.textContent = 'Dinleme başlatılamadı: ' + (e?.message || e); }
 }
+// Tanıyıcı sessizce durursa yeniden başlat
+setInterval(() => { if (wakeEnabled && !wakePaused && !conversation && !busy && !recRunning) startWake(); }, 3000);
 async function pauseWake() {
   wakePaused = true;
   if (rec && recRunning) { try { rec.abort(); } catch (e) {} }
